@@ -115,7 +115,7 @@ function source {
 }
 
 Function genpass {
--join(48..57+65..90+97..122|ForEach-Object{[char]$_}|Get-Random -C 20)
+-join(48..57+65..90+97..122|ForEach-Object{[char]$_}|Get-Random -Count 20 -Unique)
 }
 
 
@@ -158,8 +158,12 @@ function mv([string]$targetObj,[string]$destinationObj) {
 # look for string from pipe
 ## Example: Get-ChildItem *.txt | grep "error"
 function grep($regex, $dir) {
+        if (Get-Command rg -ErrorAction SilentlyContinue) {
+                if ($dir) { rg --smart-case $regex $dir } else { rg --smart-case $regex }
+                return
+        }
         if ( $dir ) {
-                Get-ChildItem $dir | select-string $regex
+                Get-ChildItem $dir -Recurse | select-string $regex
                 return
         }
         $input | select-string $regex
@@ -271,8 +275,7 @@ Set-Alias wg winget
 Set-Alias v nvim
 
 Set-Alias htop ntop
-
-Set-Alias ll ls
+Set-Alias h Get-History
 
 ## Alias Ends
 
@@ -292,7 +295,8 @@ Write-Host ("Up:   {0}d {1}h {2}m" -f $up.Days, $up.Hours, $up.Minutes) -Foregro
 
 ## Run Oh-My-Posh https://dev.to/ansonh/customize-beautify-your-windows-terminal-2022-edition-541l
 ## Theme: change path after --config to point at a theme stored in: ~\AppData\Local\Programs\oh-my-posh\themes
-oh-my-posh --init --shell pwsh --config "$HOME\Documents\GitHub\powershellProfile\negligible-noTime.omp.json" | Invoke-Expression
+$ompTheme = "$HOME\Documents\GitHub\powershellProfile\negligible-noTime.omp.json"
+if (Test-Path $ompTheme) { oh-my-posh --init --shell pwsh --config $ompTheme | Invoke-Expression }
 #oh-my-posh --init --shell pwsh --config $HOME/AppData/Local/Programs/oh-my-posh/themes/negligible.omp.json | Invoke-Expression
 #Default: jandedobbeleer.omp.json
 #minimal: wopian.omp.json
@@ -313,13 +317,13 @@ function ... { Set-Location ..\.. }
 function .... { Set-Location ..\..\.. }
 
 ## eza: modern ls replacement
-function ls  { eza --icons @args }
-function ll  { eza -la --icons --git @args }
+function ls  { eza --icons --group-directories-first @args }
+function ll  { eza -la --icons --git --group-directories-first @args }
 function la  { eza -a --icons @args }
-function lt  { eza --tree --icons @args }
+function lt  { eza --tree --level=2 --icons --git-ignore @args }
 
-## bat: syntax-highlighted cat
-Set-Alias cat bat
+## bat: syntax-highlighted cat, no pager (matches WSL: bat -p)
+function cat { bat --paging=never --style=plain @args }
 
 ## zoxide: smart cd with frecency
 Invoke-Expression (& { (zoxide init powershell | Out-String) })
@@ -329,6 +333,12 @@ Invoke-Expression (& { (zoxide init powershell | Out-String) })
 if (-not (Get-Command fzf -ErrorAction SilentlyContinue)) {
     $env:PATH += ";C:\Program Files\fzf\bin"
 }
-Import-Module PSFzf
-Set-PsFzfOption -PSReadLineChordProvider 'Ctrl+t' -PSReadLineChordReverseHistory 'Ctrl+r'
+if (Get-Module -ListAvailable PSFzf) {
+    Import-Module PSFzf
+    Set-PsFzfOption -PSReadLineChordProvider 'Ctrl+t' -PSReadLineChordReverseHistory 'Ctrl+r'
+}
 $env:FZF_DEFAULT_OPTS = '--height 40% --layout=reverse --border'
+if (Get-Command fd, fdfind -ErrorAction SilentlyContinue) {
+    $env:FZF_DEFAULT_COMMAND = 'fd --type f --hidden --exclude .git'
+    $env:FZF_CTRL_T_COMMAND = $env:FZF_DEFAULT_COMMAND
+}
