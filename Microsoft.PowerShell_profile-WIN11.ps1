@@ -157,13 +157,14 @@ function mv([string]$targetObj,[string]$destinationObj) {
 ## Example: grep  <string
 # look for string from pipe
 ## Example: Get-ChildItem *.txt | grep "error"
-function grep($regex, $dir) {
+function grep {
         if (Get-Command rg -ErrorAction SilentlyContinue) {
-                if ($dir) { rg --smart-case $regex $dir } else { rg --smart-case $regex }
+                rg --smart-case @args
                 return
         }
-        if ( $dir ) {
-                Get-ChildItem $dir -Recurse | select-string $regex
+        $regex = $args[0]
+        if ($args.Count -gt 1) {
+                Get-ChildItem $args[1..($args.Count-1)] -Recurse | select-string $regex
                 return
         }
         $input | select-string $regex
